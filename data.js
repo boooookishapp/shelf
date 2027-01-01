@@ -42,8 +42,9 @@ const BUILT_IN = [
 // Readers can reword a spare or add their own. Each wording is saved like a book, under "p_" + the spare's id,
 // with the name as its title and the description as its review, so it is stored and backed up the same way.
 export const wordingId = (id) => "p_" + id;
-export const isOurs = (id) => /^(p_)?(\d+|w\d+|u\w+)$/.test(id);
-export let SPARES, ALL, byId;
+export const isOurs = (id) => /^(p_)?(\d+|w\d+|u\w+)$|^x\w+$/.test(id);
+// Books read outside the card have ids starting with "x" and no prompt of their own.
+export let SPARES, EXTRAS, ALL, byId;
 export function applyWordings(saved) {
   const reword = (p) => {
     const w = saved[wordingId(p.id)];
@@ -52,7 +53,9 @@ export function applyWordings(saved) {
   const own = Object.keys(saved).filter((k) => /^p_u/.test(k)).sort()
     .map((k) => reword({ id: k.slice(2), no: "★", name: "", desc: "", icon: "star", spare: true, own: true }));
   SPARES = [...BUILT_IN.map(reword), ...own];
-  ALL = [...PROMPTS, ...SPARES];
+  EXTRAS = Object.keys(saved).filter((k) => /^x/.test(k)).sort()
+    .map((id) => ({ id, no: "", name: "Extra book", desc: "Just for you, outside the bingo card.", icon: "book", extra: true }));
+  ALL = [...PROMPTS, ...SPARES, ...EXTRAS];
   byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
 }
 applyWordings({});
