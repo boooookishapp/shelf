@@ -9,6 +9,12 @@ const installed = () => navigator.standalone === true || matchMedia("(display-mo
 const inApp = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|Snapchat|Pinterest|Twitter|Line\/|; wv\)/i.test(ua) || (isIOS && !/Safari\//.test(ua));
 /** On iPhone the steps are for Safari, so other browsers are sent there too. */
 const wrongBrowser = inApp || (isIOS && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//.test(ua));
+/** Safari 26 and later keeps Share behind a menu button at the bottom right; before that it sits in the middle. */
+const newSafari = +(ua.match(/Version\/(\d+)/)?.[1] || 0) >= 26;
+/** An address that leaves the app we're in and opens this page in the phone's own browser. */
+const outside = () => isAndroid
+  ? `intent://${location.host}${location.pathname}#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end`
+  : `x-safari-${location.origin}${location.pathname}`;
 const SEEN = "install-seen";
 
 const box = document.querySelector("#install");
@@ -22,23 +28,26 @@ const step = (pic, text, tip = "") => `<li><span class="pic">${icon(pic)}</span>
 function paint() {
   const own = (os === "android") === isAndroid, browser = os === "android" ? "Chrome" : "Safari";
   const steps = os === "iphone"
-    ? step("share", "Tap <b>Share</b>", "Can't see it? Tap the menu button next to the web address first.")
+    ? (newSafari ? step("more", "Tap the <b>menu button</b>, then <b>Share</b>", "See a Share button already? Just tap that.")
+      : step("share", "Tap <b>Share</b>", "Can't see it? Tap the menu button next to the web address first."))
       + step("addbox", "Scroll down and tap <b>Add to Home Screen</b>")
       + step("check", "Tap <b>Add</b>", "If you see <b>Open as Web App</b>, keep it on.")
     : step("dots", "Tap the <b>three dots</b> at the top of Chrome")
       + step("addbox", "Tap <b>Install and create shortcut</b>", "Some phones say <b>Add to Home screen</b> or <b>Install app</b>.")
       + step("check", "Tap <b>Install</b>");
   const body = done ? `<p class="lead">Bookish is installed. Close this page and open it from your Home Screen.</p>`
-    : own && wrongBrowser ? `<p class="lead">${inApp ? "You're inside another app, so Bookish can't be installed from here yet." : "On iPhone, these steps work in Safari."}</p>
-      <ol>${inApp ? step("dots", `Open this app's <b>menu</b>, then tap <b>Open in browser</b>`, `Or copy the link and paste it into ${browser}.`) : step("copy", "Copy the link and paste it into <b>Safari</b>")}
-        ${step("next", `When Bookish opens in ${browser}, this page shows you the next steps`)}</ol>
-      <button class="btn red" data-copy>Copy the link</button><p class="say" role="status"></p>`
+    : own && wrongBrowser ? `<p class="lead">${inApp ? `You're inside another app. Open Bookish in ${browser} to install it.` : "On iPhone, Bookish is installed from Safari."}</p>
+      <a class="btn red" href="${outside()}">Open in ${browser}</a><button class="btn" data-copy>Copy the link</button><p class="say" role="status"></p>
+      <p class="note">${inApp ? `Nothing happened? Open this app's menu and tap <b>Open in external browser</b>, or copy the link and paste it into ${browser}.` : "Nothing happened? Copy the link and paste it into Safari."}</p>`
     : own && offer ? `<p class="lead">One tap, and it opens like any other app.</p><button class="btn red" data-install>Install Bookish</button>`
     : `<ol>${steps}</ol>${os === "iphone" ? `<p class="note">Do this before you add books. Books added in Safari don't move to the app unless you sign in.</p>` : ""}`;
+  // Points at the spot in Safari's own toolbar. iPads keep it at the top, so they only get the steps.
+  const arrow = os === "iphone" && /iPhone/.test(ua) && !wrongBrowser && !done
+    ? `<p class="point${newSafari ? " side" : ""}" aria-hidden="true">${newSafari ? "Start here" : "Tap Share"}${icon("down")}</p>` : "";
   box.innerHTML = `<div class="hello"><img src="icons/icon-192.png" width="84" height="84" alt="">
       <h2 id="install-title" tabindex="-1" autofocus>${done ? "All set!" : "Put Bookish on your phone"}</h2>${done ? "" : "<p>It's free, and there's no app store needed.</p>"}</div>
     <div class="howto">${done ? "" : `<div class="seg"><button data-os="iphone" aria-pressed="${os === "iphone"}">iPhone</button><button data-os="android" aria-pressed="${os === "android"}">Android</button></div>`}${body}</div>
-    <button class="link" data-skip>${done ? "Close" : "Not now, use it in the browser"}</button>`;
+    <button class="link" data-skip>${done ? "Close" : "Not now, use it in the browser"}</button>${arrow}`;
 }
 
 export function openInstall() { paint(); box.showModal(); box.scrollTop = 0; }

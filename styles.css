@@ -254,3 +254,7 @@ dialog::backdrop { background: #160b06b8; bottom: -80px; height: auto; }
 #install .note { margin-top: 6px; padding: 10px 12px; border-radius: 10px 13px; background: var(--beige); font-size: 16px; }
 #install .btn { width: 100%; margin-top: 6px; } #install .say { margin: 8px 0 0; text-align: center; } #install .say:empty { display: none; }
 #install > .link { margin: 10px auto auto; color: var(--cream); font-size: 18px; }
+#install .say:empty + .note { margin-top: 12px; } #install .note b { color: inherit; }
+.point { position: sticky; bottom: 0; z-index: 1; flex: none; align-self: center; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px 24px 19px 23px; background: #e0a13c; color: var(--ink); font-size: 19px; box-shadow: 0 4px 14px #0008; pointer-events: none; animation: nudge 1s ease-in-out infinite alternate; }
+.point.side { align-self: flex-end; }
+@keyframes nudge { from { transform: translateY(-10px); } }
