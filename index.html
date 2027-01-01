@@ -17,7 +17,11 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="home"></div>
+<div id="home">
+  <div class="pane" id="left"></div>
+  <div class="post" aria-hidden="true"></div>
+  <div class="pane" id="right"></div>
+</div>
 <div id="review" hidden></div>
 <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 <dialog id="account" aria-labelledby="account-title"></dialog>
@@ -25,7 +29,11 @@
   <div class="bar"><h2 id="donate-title" tabindex="-1" autofocus>Donate a Coffee!</h2><button class="link" data-shut>Close</button></div>
   <img src="donate-qr.jpg" width="1092" height="1058" loading="lazy" alt="InstaPay QR code for Sean Michael Amador, MariBank account ending 3075">
   <p>Scan it with your banking app. On this phone? Touch and hold the code to save it, then upload it in your app.</p>
+  <p class="or">or</p>
+  <a class="btn paypal" href="https://www.paypal.com/ncp/payment/FPGTUJ2ULBSBG" target="_blank" rel="noopener">Donate with PayPal</a>
 </dialog>
+<dialog id="prompt" aria-labelledby="prompt-title"></dialog>
+<dialog id="day" aria-labelledby="day-title"></dialog>
 <dialog id="win" aria-labelledby="win-title"></dialog>
 <script type="module" src="app.js"></script>
 </body>

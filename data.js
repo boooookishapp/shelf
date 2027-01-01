@@ -30,7 +30,7 @@ export const PROMPTS = [
 ];
 
 const W = (n, name, desc, icon) => ({ id: "w" + n, no: "★", name, desc, icon, spare: true });
-export const SPARES = [
+const BUILT_IN = [
   W(1, "The Nostalgia Read", "A book that takes you back.", "rewind"),
   W(2, "The Impulse Buy", "A book you bought on a whim.", "bag"),
   W(3, "The Name Drop", "A book someone famous talked about.", "speech"),
@@ -39,8 +39,23 @@ export const SPARES = [
   W(6, "The Christmas Pick", "A book for the holidays.", "gift"),
 ];
 
-export const ALL = [...PROMPTS, ...SPARES];
-export const byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
+// Readers can reword a spare or add their own. Each wording is saved like a book, under "p_" + the spare's id,
+// with the name as its title and the description as its review, so it is stored and backed up the same way.
+export const wordingId = (id) => "p_" + id;
+export const isOurs = (id) => /^(p_)?(\d+|w\d+|u\w+)$/.test(id);
+export let SPARES, ALL, byId;
+export function applyWordings(saved) {
+  const reword = (p) => {
+    const w = saved[wordingId(p.id)];
+    return w?.title ? { ...p, name: w.title, desc: w.review || "", edited: true } : p;
+  };
+  const own = Object.keys(saved).filter((k) => /^p_u/.test(k)).sort()
+    .map((k) => reword({ id: k.slice(2), no: "★", name: "", desc: "", icon: "star", spare: true, own: true }));
+  SPARES = [...BUILT_IN.map(reword), ...own];
+  ALL = [...PROMPTS, ...SPARES];
+  byId = Object.fromEntries(ALL.map((p) => [p.id, p]));
+}
+applyWordings({});
 
 // Winning lines as indexes into PROMPTS.
 const r5 = [0, 1, 2, 3, 4];

@@ -30,6 +30,10 @@ const I = {
   photo: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="m3 17 5.5-5.5 4 4 3-3L21 18"/><circle cx="15.5" cy="8.5" r="1.5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   back: '<path d="m15 4-8 8 8 8"/>',
+  pencil: '<path d="m4 20 1-4.5L16.5 4 20 7.5 8.5 19ZM14 6.5l3.5 3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  next: '<path d="m9 4 8 8-8 8"/>',
+  shelf: '<path d="M3 20.5h18M5 17V5h3.5v12M10.5 17V3.5H14V17M16 16.5 14.8 7l3-.4L19.2 16"/>',
   book: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 19a2 2 0 0 1 2-2h13"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-5 3-7.5 7.5-7.5s7.5 2.5 7.5 7.5"/>',
 };

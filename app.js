@@ -1,4 +1,5 @@
-import { PROMPTS, SPARES, ALL, LINES, byId } from "./data.js";
+import { PROMPTS, SPARES, ALL, LINES, byId, applyWordings, wordingId, isOurs } from "./data.js";
+import { rangeOf, monthDays, shiftMonth, booksOn } from "./calendar.js";
 import { icon, DECOR } from "./art.js";
 import { loadBooks, saveBook, removeBook, loadAll, putBook, wipe } from "./store.js";
 import { cloudOn, getClient } from "./cloud.js";
@@ -7,11 +8,13 @@ import { loadImage, readPhoto, searchBooks, restyle } from "./covers.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const home = $("#home"), review = $("#review"), sheet = $("#sheet"), win = $("#win"), account = $("#account"), donate = $("#donate");
+const home = $("#home"), left = $("#left"), right = $("#right"), prompt = $("#prompt"), day = $("#day"), review = $("#review"), sheet = $("#sheet"), win = $("#win"), account = $("#account"), donate = $("#donate");
 
 let books = {};
 let filter = "all";
-let homeScroll = 0;
+let homeScroll = [0, 0];
+let tab = "shelf"; // which page hangs on the left of the wall
+let page = 0; // 0: shelf or bingo card, 1: Book Calendar
 let cameFromHome = false;
 
 const book = (id) => books[id] || { id };
@@ -32,7 +35,7 @@ const today = () => {
 function bookFace(p) {
   const b = book(p.id);
   if (b.cover) return `<img class="face" src="${esc(b.cover)}" alt="" draggable="false">`;
-  const i = ALL.indexOf(p);
+  const i = ALL.findIndex((q) => q.id === p.id);
   return `<span class="face cloth c${i % 8} o${i % 3}"><i>${p.no}</i>${icon(p.icon)}<b>${esc(b.title || p.name)}</b>${b.author ? `<em>${esc(b.author)}</em>` : ""}</span>`;
 }
 const label = (p) => {
@@ -43,7 +46,7 @@ const label = (p) => {
 const badge = (s) => (s === "read" ? `<span class="badge read">${icon("check")}</span>` : s === "reading" ? `<span class="badge reading">Reading</span>` : "");
 
 const shelfItem = (p) => {
-  const i = ALL.indexOf(p);
+  const i = ALL.findIndex((q) => q.id === p.id);
   return `<a class="slot" href="#book-${p.id}" aria-label="${esc(label(p))}">
     <span class="sticky s${(i * 3) % 5} t${i % 4}">${filled(book(p.id)) ? `<b>${esc(p.name)}</b>` : ""}${esc(p.desc)}</span>
     <span class="book">${bookFace(p)}${badge(squareDone(p.id) ? "read" : book(p.id).status)}</span></a>`;
@@ -59,6 +62,7 @@ const shelves = (items) => {
 function header(tab, extra = "") {
   const read = PROMPTS.filter((p) => squareDone(p.id)).length, lines = wonLines().length;
   return `<header class="top">${cloudOn ? `<button class="me" data-account aria-label="Account and backup">${icon("person")}</button>` : ""}
+    <button class="me far" data-pan="1" aria-label="Book Calendar">${icon("calendar")}</button>
     <h1>Bookish</h1>
     <p>${read ? `${read} of 25 read${lines ? ` · ${lines} bingo${lines > 1 ? "s" : ""}` : ""}` : "25 prompts, 25 books, no excuses."}</p>
     </header>
@@ -105,23 +109,170 @@ function bingoView() {
     const dx = Math.sign(x2 - x1) * 0.38, dy = Math.sign(y2 - y1) * 0.38;
     return `<line x1="${x1 - dx}" y1="${y1 - dy}" x2="${x2 + dx}" y2="${y2 + dy}"/>`;
   }).join("");
-  const spares = SPARES.map((p) => `<a href="#book-${p.id}" aria-label="${esc(label(p))}"><span class="box">${isRead(p.id) ? icon("check") : ""}</span>${esc(p.name)}</a>`).join("");
+  const spares = SPARES.map((p) => `<li><a href="#book-${p.id}" aria-label="${esc(label(p))}"><span class="box">${isRead(p.id) ? icon("check") : ""}</span><span><b>${esc(p.name)}</b>${esc(p.desc)}</span></a><button data-edit="${p.id}" aria-label="Edit ${esc(p.name)}">${icon("pencil")}</button></li>`).join("");
   return `<main class="wood">${header("bingo")}<section class="card">
     <div class="letters" aria-hidden="true">${[..."BINGO"].map((l) => `<span>${l}</span>`).join("")}</div>
     <div class="grid">${cells}<svg class="strokes" viewBox="0 0 5 5" preserveAspectRatio="none" aria-hidden="true">${strokes}</svg></div>
     <h2>Wild card / spare prompts</h2>
     <p>Stuck on a square? Read a spare and use it to cover any one.</p>
-    <div class="spares">${spares}</div></section></main>`;
+    <ul class="spares">${spares}</ul>
+    <button class="btn" data-edit="">${icon("plus")} Add a spare prompt</button></section></main>`;
 }
 
 home.addEventListener("click", (e) => {
   if (e.target.closest("[data-account]")) return openAccount();
   if (e.target.closest("[data-donate]")) return donate.showModal();
+  const pan = e.target.closest("[data-pan]"), edit = e.target.closest("[data-edit]");
+  if (pan) return panTo(+pan.dataset.pan);
+  if (edit) return openPrompt(byId[edit.dataset.edit]);
+  const turn = e.target.closest("[data-turn]"), cell = e.target.closest("[data-day]");
+  if (turn) {
+    month = +turn.dataset.turn ? shiftMonth(month, +turn.dataset.turn) : today().slice(0, 7);
+    paintRight();
+    return $(`[data-turn="${turn.dataset.turn}"]`, right)?.focus({ preventScroll: true });
+  }
+  if (cell) return openDay(cell.dataset.day);
   const f = e.target.closest("[data-filter]");
   if (!f) return;
   filter = f.dataset.filter;
-  home.innerHTML = shelfView();
+  paintLeft();
   $(`[data-filter="${filter}"]`).focus({ preventScroll: true });
+});
+
+/* ---------- the wall: swipe between the shelf and the calendar ---------- */
+
+const paintLeft = () => { left.innerHTML = tab === "bingo" ? bingoView() : shelfView(); };
+const paintRight = () => { right.innerHTML = calendarView(); };
+
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const panTo = (n, smooth = true) => home.scrollTo({ left: n ? right.offsetLeft - home.offsetLeft : 0, behavior: smooth && !still.matches ? "smooth" : "instant" });
+/** The page out of sight can't be tabbed to or read aloud. */
+function landed(n) {
+  page = n;
+  left.inert = n === 1;
+  right.inert = n === 0;
+}
+let settle;
+home.addEventListener("scroll", () => {
+  clearTimeout(settle);
+  settle = setTimeout(() => {
+    if (home.hidden) return;
+    const n = home.scrollLeft > home.clientWidth / 2 ? 1 : 0;
+    if (n === page) return;
+    landed(n);
+    // Swiping isn't a step in the browser's history, but a reload should open the same page.
+    history.replaceState(null, "", n ? "#calendar" : tab === "bingo" ? "#bingo" : "#");
+  }, 90);
+}, { passive: true });
+addEventListener("resize", () => { if (!home.hidden) panTo(page, false); });
+
+/* ---------- book calendar ---------- */
+
+let month = today().slice(0, 7);
+const longDate = (iso, opts) => new Date(iso + "T12:00").toLocaleDateString("en-US", opts);
+const nameOf = (b) => b.title || byId[b.id].name;
+/** Books whose prompt still exists. */
+const mine = () => ALL.map((p) => books[p.id]).filter(Boolean);
+
+function calendarView() {
+  const now = today(), { blanks, days } = monthDays(month), all = mine();
+  let readingDays = 0;
+  const cells = days.map((d, i) => {
+    const on = booksOn(d, all, now);
+    if (on.length) readingDays++;
+    const room = on.length > 4 ? 3 : 4;
+    const covers = on.slice(0, room).map((b) => {
+      const ended = b.status === "read" && rangeOf(b, now)[1] === d;
+      return `<a class="mini ${ended ? "ended" : ""}" href="#book-${b.id}" aria-label="${esc(nameOf(b))}${ended ? `, finished${b.rating ? `, ${b.rating} stars` : ""}` : ""}">${bookFace(byId[b.id])}${ended && b.rating ? `<span class="rate" aria-hidden="true">${"★".repeat(b.rating)}<i>${"★".repeat(5 - b.rating)}</i></span>` : ""}</a>`;
+    }).join("");
+    return `<div class="day ${(blanks + i) % 7 === 6 ? "sun" : ""} ${d === now ? "now" : ""}"><button data-day="${d}" aria-label="${longDate(d, { weekday: "long", month: "long", day: "numeric" })}${on.length ? "" : ", add a book"}"><span>${i + 1}</span></button>
+      ${on.length ? `<div class="minis ${on.length > 1 ? "many" : ""}">${covers}${on.length > room ? `<span class="more">+${on.length - room}</span>` : ""}</div>` : ""}</div>`;
+  }).join("");
+  return `<main class="wall"><header class="top"><button class="me" data-pan="0" aria-label="Back to the ${tab === "bingo" ? "bingo card" : "bookshelf"}">${icon("shelf")}</button>
+      <h1>Book Calendar</h1><p>${readingDays ? `${readingDays} reading day${readingDays > 1 ? "s" : ""} this month` : "Tap a day to add a book."}</p></header>
+    <section class="hung"><div class="month"><h2 aria-live="polite">${longDate(month + "-01", { month: "long", year: "numeric" })}</h2>
+        ${month !== now.slice(0, 7) ? `<button class="link" data-turn="0">Today</button>` : ""}
+        <button class="turn" data-turn="-1" aria-label="Previous month">${icon("back")}</button><button class="turn" data-turn="1" aria-label="Next month">${icon("next")}</button></div>
+      <div class="week" aria-hidden="true">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("")}</div>
+      <div class="days">${`<div class="day"></div>`.repeat(blanks)}${cells}${`<div class="day"></div>`.repeat((7 - (blanks + days.length) % 7) % 7)}</div></section>
+    <div class="ledge" aria-hidden="true">${DECOR.plant}${DECOR.cat}${DECOR.rose}</div></main>`;
+}
+
+/** Saves a change to a book that isn't open on the review page. */
+async function setBook(id, change) {
+  books[id] = { ...book(id), ...change };
+  repaintHome();
+  try { await saveBook(books[id]); syncSoon(); } catch { alert("Couldn't save. Your phone may be out of storage."); }
+}
+
+const row = (b, attrs, note) => `<li><${attrs}><span class="thumb">${bookFace(byId[b.id])}</span><span><b>${esc(nameOf(b))}</b>${esc(note)}</span></${attrs.split(" ")[0]}></li>`;
+function openDay(d) {
+  const now = today(), all = mine(), on = booksOn(d, all, now);
+  const off = all.filter((b) => filled(b) && !rangeOf(b, now));
+  const span = (b) => [b.start, b.end].filter(Boolean).map((x) => longDate(x, { month: "short", day: "numeric" })).join(" to ");
+  day.dataset.date = d;
+  day.innerHTML = `<div class="bar"><h2 id="day-title" tabindex="-1" autofocus>${longDate(d, { weekday: "short", month: "long", day: "numeric" })}</h2><button class="link" data-shut>Close</button></div>
+    ${on.length ? `<ul class="hits">${on.map((b) => row(b, `a href="#book-${b.id}"`, byId[b.id].name)).join("")}</ul>` : ""}
+    <h3>Add from your bookshelf</h3>
+    ${off.length ? `<ul class="hits">${off.map((b) => row(b, `button data-put="${b.id}"`, span(b) ? `Hidden. Show it again on ${span(b)}` : d > now ? "Plan to start this day" : b.status === "read" ? "Finished this day" : "Started this day")).join("")}</ul>`
+      : `<p>Every book on your shelf is already on the calendar. Choose a prompt on the bookshelf to add another.</p>`}
+    <button class="btn" data-shelf>Go to the bookshelf</button>`;
+  day.showModal();
+}
+day.addEventListener("click", (e) => {
+  const put = e.target.closest("[data-put]");
+  if (put) {
+    const b = book(put.dataset.put), d = day.dataset.date;
+    day.close();
+    if (b.start || b.end) { month = (b.start || b.end).slice(0, 7); setBook(b.id, { cal: undefined }); }
+    else if (b.status === "read") setBook(b.id, { end: d, cal: undefined });
+    else setBook(b.id, { start: d, cal: undefined, status: d > today() ? b.status : "reading" });
+  } else if (e.target.closest("[data-shelf]")) {
+    day.close();
+    tab = "shelf"; filter = "all";
+    paintLeft();
+    panTo(0);
+  } else if (e.target === day || e.target.closest("[data-shut], a")) day.close();
+});
+
+/* ---------- spare prompts ---------- */
+
+let editing; // the spare being reworded, or undefined for a new one
+
+function openPrompt(p) {
+  editing = p;
+  prompt.innerHTML = `<div class="bar"><h2 id="prompt-title" tabindex="-1" autofocus>${p ? "Edit spare prompt" : "New spare prompt"}</h2><button class="link" data-shut>Close</button></div>
+    <form><label>Name<input name="title" maxlength="40" required autocomplete="off" placeholder="The Rainy Day Read" value="${esc(p?.name)}"></label>
+      <label>What kind of book?<textarea name="desc" maxlength="120" rows="3" placeholder="A book to read under a blanket.">${esc(p?.desc)}</textarea></label>
+      <p class="say" role="status"></p><button class="btn red">${p ? "Save" : "Add prompt"}</button></form>
+    ${p?.own ? `<button class="link" data-drop>Remove this prompt</button>` : p?.edited ? `<button class="link" data-drop>Use the original wording</button>` : ""}`;
+  prompt.showModal();
+}
+async function saveWording(work) {
+  try {
+    await work();
+    applyWordings(books);
+    repaintHome();
+    syncSoon();
+    prompt.close();
+  } catch { $(".say", prompt).textContent = "Couldn't save. Your phone may be out of storage."; }
+}
+prompt.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = e.target.title.value.trim(), review = e.target.desc.value.trim().replace(/\s+/g, " ");
+  if (!title) return void ($(".say", prompt).textContent = "Give the prompt a name.");
+  const id = wordingId(editing?.id || "u" + Date.now().toString(36));
+  saveWording(async () => { await saveBook({ id, title, review }); books[id] = { id, title, review }; });
+});
+prompt.addEventListener("click", (e) => {
+  const drop = e.target.closest("[data-drop]");
+  if (e.target === prompt || e.target.closest("[data-shut]")) return prompt.close();
+  if (!drop) return;
+  const { id, own } = editing;
+  if (own && books[id] && !drop.dataset.sure) { drop.dataset.sure = 1; drop.textContent = "Its book goes too. Tap again to remove"; return; }
+  saveWording(async () => {
+    for (const k of own && books[id] ? [id, wordingId(id)] : [wordingId(id)]) { await removeBook(k); delete books[k]; }
+  });
 });
 
 /* ---------- review page ---------- */
@@ -153,7 +304,8 @@ function reviewView(p) {
     </div>
     <div class="seg" role="group" aria-label="Status">${seg}</div>
     <section class="dates beige"><div><label for="f-start">Started</label><input type="date" id="f-start" value="${esc(b.start)}"></div>
-      <div><label for="f-end">Finished</label><input type="date" id="f-end" value="${esc(b.end)}"></div><p role="status" data-days></p></section>
+      <div><label for="f-end">Finished</label><input type="date" id="f-end" value="${esc(b.end)}"></div><p role="status" data-days></p>
+      <div class="oncal"><button class="btn" data-cal></button><button class="link" data-see>See it</button></div></section>
     <section class="blue mine"><h2><label for="f-review">My review</label></h2>
       <textarea id="f-review" rows="6" maxlength="20000" placeholder="What stayed with you?">${esc(b.review)}</textarea>${doodle(HEART, "d4")}</section>
     ${p.spare ? `<section class="beige covers"><label for="f-covers">Use this spare to cover</label>
@@ -187,6 +339,10 @@ function paintReview() {
   const n = Math.round((new Date(b.end) - new Date(b.start)) / 864e5) + 1;
   days.classList.toggle("bad", !!wrong);
   days.textContent = wrong ? "The finish date is before the start date." : b.start && b.end ? `Read in ${n} day${n > 1 ? "s" : ""}` : "";
+  const on = !!rangeOf(b, today()), cal = $("[data-cal]", review);
+  cal.innerHTML = on ? `${icon("check")} On your Book Calendar` : `${icon("calendar")} Add to Book Calendar`;
+  cal.setAttribute("aria-pressed", String(on));
+  $("[data-see]", review).hidden = !on;
   $("[data-clear]", review).hidden = !books[current.id];
   review.querySelectorAll("textarea").forEach(grow);
 }
@@ -222,6 +378,13 @@ review.addEventListener("click", (e) => {
     if (s === "tbr") update({ status: s, start: "", end: "" });
     if (s === "reading") update({ status: s, start: b.start || today(), end: "" });
     if (s === "read") update({ status: s, end: b.end || today() });
+  } else if (t.hasAttribute("data-cal")) {
+    if (rangeOf(b, today())) update({ cal: false });
+    else if (b.start || b.end) update({ cal: undefined });
+    else update(b.status === "read" ? { end: today(), cal: undefined } : { start: today(), status: "reading", cal: undefined });
+  } else if (t.hasAttribute("data-see")) {
+    month = rangeOf(b, today())[1].slice(0, 7);
+    location.hash = "#calendar";
   } else if (t.hasAttribute("data-clear")) {
     if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Tap again to clear it all"; return; }
     delete books[current.id];
@@ -403,16 +566,16 @@ async function runSync(uid) {
   try {
     // A different reader signed in: their shelf replaces the previous reader's on this phone.
     const owner = localStorage.getItem("shelf-owner");
-    if (owner && owner !== uid) { await wipe(); books = {}; repaintHome(); }
+    if (owner && owner !== uid) { await wipe(); books = {}; applyWordings(books); repaintHome(); }
     localStorage.setItem("shelf-owner", uid);
-    const fresh = await syncBooks(await getClient(), uid, await loadAll(), (id) => !!byId[id]);
+    const fresh = await syncBooks(await getClient(), uid, await loadAll(), isOurs);
     const now = await loadAll(); // the reader may have typed while we were waiting
     for (const b of fresh) {
       if ((now[b.id]?.updated || 0) >= b.updated) continue;
       await putBook(b);
       if (b.deleted) delete books[b.id]; else books[b.id] = b;
     }
-    if (fresh.length) repaintHome();
+    if (fresh.length) { applyWordings(books); repaintHome(); }
     setSyncNote("Your shelf is backed up.");
     return true;
   } catch {
@@ -422,7 +585,9 @@ async function runSync(uid) {
 }
 function repaintHome() {
   if (home.hidden) return;
-  home.innerHTML = location.hash === "#bingo" ? bingoView() : shelfView();
+  const at = [left.scrollTop, right.scrollTop];
+  paintLeft(); paintRight();
+  [left.scrollTop, right.scrollTop] = at;
 }
 
 function accountView(mode = "in", note = "") {
@@ -494,25 +659,30 @@ donate.addEventListener("click", (e) => { if (e.target === donate || e.target.cl
 
 function route() {
   if (sheet.open) closeSheet();
-  if (win.open) win.close();
+  for (const d of [win, day, prompt]) if (d.open) d.close();
   const p = byId[location.hash.match(/^#book-(\w+)$/)?.[1]];
   if (p) {
-    if (!home.hidden && home.innerHTML) { homeScroll = scrollY; cameFromHome = true; }
+    if (!home.hidden && left.innerHTML) { homeScroll = [left.scrollTop, right.scrollTop]; cameFromHome = true; }
     return showReview(p);
   }
   const back = home.hidden && cameFromHome;
-  const tab = location.hash === "#bingo" ? "bingo" : "shelf";
-  home.innerHTML = tab === "bingo" ? bingoView() : shelfView();
+  const n = location.hash === "#calendar" ? 1 : 0;
+  if (!n) tab = location.hash === "#bingo" ? "bingo" : "shelf";
+  paintLeft(); paintRight();
   home.hidden = false;
   review.hidden = true;
   review.innerHTML = "";
-  scrollTo(0, back ? homeScroll : 0);
+  scrollTo(0, 0);
+  [left.scrollTop, right.scrollTop] = back ? homeScroll : [0, 0];
+  landed(n);
+  panTo(n, false);
   cameFromHome = false;
 }
 
 history.scrollRestoration = "manual";
 try {
   books = await loadBooks();
+  applyWordings(books);
 } catch {
   const note = Object.assign(document.createElement("p"), { className: "trouble", textContent: "Saving is off in this browser, so books added now won't be kept." });
   document.body.prepend(note);
