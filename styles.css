@@ -265,9 +265,9 @@ dialog::backdrop { background: #160b06b8; bottom: -80px; height: auto; }
   #install .howto { margin-top: 10px; padding-bottom: 12px; } #install li { padding: 8px 0; } #install > .link { margin-top: 2px; }
 }
 
-/* Reader Care: floats over the shelf, bingo card and calendar; the pages leave room for it at the end. */
-#care-open { position: fixed; z-index: 7; right: max(12px, calc(50vw - 228px)); bottom: calc(12px + var(--safe-b)); min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 24px 22px 25px 21px; background: var(--cream); color: #8a171c; font: 20px var(--brush); box-shadow: 0 0 0 1.5px #8a171c, 0 5px 14px #0009; }
-#home[hidden] ~ #care-open { display: none; }
+/* Reader Care: sits in the empty space at the very end of each page, so it never covers a book. */
+.wood, .wall { position: relative; }
+.care-open { position: absolute; right: 12px; bottom: calc(12px + var(--safe-b)); min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 24px 22px 25px 21px; background: var(--cream); color: #8a171c; font: 20px var(--brush); box-shadow: 0 0 0 1.5px #8a171c, 0 5px 14px #0009; }
 #care { max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 24px); overflow-y: auto; }
 #care p { margin: 6px 0 12px; } #care .seg button { font-size: 17px; } #care .btn:disabled { opacity: .6; }
 #care .sent { padding: 18px 0; text-align: center; font-size: 21px; }

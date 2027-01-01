@@ -5,7 +5,7 @@ import { loadBooks, saveBook, removeBook, loadAll, putBook, wipe } from "./store
 import { cloudOn, getClient } from "./cloud.js";
 import { syncBooks } from "./sync.js";
 import { loadImage, readPhoto, searchBooks, restyle } from "./covers.js";
-import { startCare } from "./care.js";
+import { startCare, careButton } from "./care.js";
 import { canInstall, openInstall, welcome } from "./install.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -78,6 +78,7 @@ const EMPTY = {
   read: "No finished books yet. Your first one will stand here.",
 };
 
+const care = cloudOn ? careButton : "";
 const coffee = `<button class="slot donate" data-donate><span class="say-coffee">Donate a Coffee!</span>${DECOR.mug}</button>`;
 
 function shelfView() {
@@ -96,7 +97,7 @@ function shelfView() {
     const items = ALL.filter((p) => book(p.id).status === filter).map(shelfItem);
     body = items.length ? shelves(items) : `<div class="shelf none"><p>${EMPTY[filter]}</p>${DECOR.cat}</div>`;
   }
-  return `<main class="wood">${header("shelf", `<div class="chips" role="group" aria-label="Filter books">${chips}</div>`)}<div class="case">${body}</div></main>`;
+  return `<main class="wood">${header("shelf", `<div class="chips" role="group" aria-label="Filter books">${chips}</div>`)}<div class="case">${body}</div>${care}</main>`;
 }
 
 function bingoView() {
@@ -120,7 +121,7 @@ function bingoView() {
     <h2>Wild card / spare prompts</h2>
     <p>Stuck on a square? Read a spare and use it to cover any one.</p>
     <ul class="spares">${spares}</ul>
-    <button class="btn" data-edit="">${icon("plus")} Add a spare prompt</button></section></main>`;
+    <button class="btn" data-edit="">${icon("plus")} Add a spare prompt</button></section>${care}</main>`;
 }
 
 home.addEventListener("click", (e) => {
@@ -208,7 +209,7 @@ function calendarView() {
         <button class="turn" data-turn="-1" aria-label="Previous month">${icon("back")}</button><button class="turn" data-turn="1" aria-label="Next month">${icon("next")}</button></div>
       <div class="week" aria-hidden="true">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("")}</div>
       <div class="days">${`<div class="day"></div>`.repeat(blanks)}${cells}${`<div class="day"></div>`.repeat((7 - (blanks + days.length) % 7) % 7)}</div></section>
-    <div class="ledge">${DECOR.plant}${DECOR.cat}${coffee}</div></main>`;
+    <div class="ledge">${DECOR.plant}${DECOR.cat}${coffee}</div>${care}</main>`;
 }
 
 /** Saves a change to a book that isn't open on the review page. */
