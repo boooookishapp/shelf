@@ -684,6 +684,7 @@ account.addEventListener("submit", async (e) => {
       : mode === "new" ? await auth.updateUser({ password })
       : await auth.signInWithPassword({ email, password });
     if (mode === "new" && error?.name === "AuthSessionMissingError") { resetting = false; accountView("forgot", OLD_LINK); }
+    else if (error?.status >= 500 && /up|forgot/.test(mode)) note.textContent = "We couldn't send the email just now. Your details are fine. Please try again later.";
     else if (error) note.textContent = AUTH_ERRORS[error.code] || "That didn't work. Check your details and connection, then try again.";
     else if (mode === "forgot") note.textContent = "If that email has an account, the link is on its way. Check your spam folder too.";
     else if (mode === "new") {
