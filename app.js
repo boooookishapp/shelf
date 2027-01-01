@@ -627,11 +627,27 @@ function repaintHome() {
   [left.scrollTop, right.scrollTop] = at;
 }
 
+/** True from opening a reset link until the new password is saved. Read now, because Supabase clears the address. */
+let resetting = /[#&]type=recovery(&|$)/.test(location.hash);
 const howTo = () => canInstall() ? `<button class="link" data-how>Put Bookish on your Home Screen</button>` : "";
-function accountView(mode = "in", note = "") {
+function accountView(mode = "in", note = "", email = "") {
+  if (resetting) mode = "new";
   const top = (t) => `<div class="bar"><h2 id="account-title" tabindex="-1" autofocus>${t}</h2><button class="link" data-shut>Close</button></div>`;
+  if (mode === "new") {
+    account.innerHTML = `${top("New password")}<p>Choose a new password${user ? ` for ${esc(user.email)}` : ""}. Use at least 8 characters.</p>
+      <form data-mode="new"><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+        <button class="btn red">Save password</button></form><p class="say" role="status" data-note>${esc(note)}</p>`;
+    return;
+  }
   if (user) {
-    account.innerHTML = `${top("Your shelf")}<p>Signed in as ${esc(user.email)}</p><p role="status" data-sync>${esc(syncNote)}</p><button class="btn" data-out>Sign out</button>${howTo()}`;
+    account.innerHTML = `${top("Your shelf")}${note && `<p>${esc(note)}</p>`}<p>Signed in as ${esc(user.email)}</p><p role="status" data-sync>${esc(syncNote)}</p><button class="btn" data-out>Sign out</button>${howTo()}`;
+    return;
+  }
+  if (mode === "forgot") {
+    account.innerHTML = `${top("Reset password")}<p>Type the email you signed up with. We'll send you a link to choose a new password.</p>
+      <form data-mode="forgot"><label>Email<input type="email" name="email" autocomplete="email" value="${esc(email)}" required></label>
+        <button class="btn red">Send the link</button></form><p class="say" role="status" data-note>${esc(note)}</p>
+      <button class="link" data-mode="in">Back to sign in</button>`;
     return;
   }
   const make = mode === "up";
@@ -641,7 +657,7 @@ function accountView(mode = "in", note = "") {
       <label>Password<input type="password" name="password" minlength="8" autocomplete="${make ? "new-password" : "current-password"}" required></label>
       <button class="btn red">${make ? "Create account" : "Sign in"}</button></form>
     <p class="say" role="status" data-note>${esc(note)}</p>
-    <button class="link" data-mode="${make ? "in" : "up"}">${make ? "I already have an account" : "Create an account"}</button>${howTo()}`;
+    ${make ? "" : `<button class="link" data-mode="forgot">Forgot password?</button>`}<button class="link" data-mode="${make ? "in" : "up"}">${make ? "I already have an account" : "Create an account"}</button>${howTo()}`;
 }
 function openAccount() { accountView(); account.showModal(); }
 
@@ -650,21 +666,30 @@ const AUTH_ERRORS = {
   email_not_confirmed: "Open the link in the email we sent you first, then sign in.",
   user_already_exists: "That email already has an account. Sign in instead.",
   weak_password: "Choose a longer password.",
+  same_password: "That's your old password. Choose a different one.",
+  email_address_not_authorized: "We can't send emails to that address yet. Please message Bookish Shelf for help.",
   over_email_send_rate_limit: "Too many emails were sent. Try again in an hour.",
 };
+const OLD_LINK = "That link has expired or was already used. Send a new one.";
 account.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const form = e.target, note = $("[data-note]", account), btn = $(".btn", form), make = form.dataset.mode === "up";
-  const cred = { email: form.email.value.trim(), password: form.password.value };
+  const form = e.target, note = $("[data-note]", account), btn = $(".btn", form), { mode } = form.dataset;
+  const email = form.email?.value.trim(), password = form.password?.value, back = location.origin + location.pathname;
   btn.disabled = true;
   note.textContent = "One moment…";
   try {
     const { auth } = await getClient();
-    const { data, error } = make
-      ? await auth.signUp({ ...cred, options: { emailRedirectTo: location.origin + location.pathname } })
-      : await auth.signInWithPassword(cred);
-    if (error) note.textContent = AUTH_ERRORS[error.code] || "That didn't work. Check your details and connection, then try again.";
-    else if (!data.session) accountView("in", "Check your email and open the link, then sign in here.");
+    const { data, error } = mode === "up" ? await auth.signUp({ email, password, options: { emailRedirectTo: back } })
+      : mode === "forgot" ? await auth.resetPasswordForEmail(email, { redirectTo: back })
+      : mode === "new" ? await auth.updateUser({ password })
+      : await auth.signInWithPassword({ email, password });
+    if (mode === "new" && error?.name === "AuthSessionMissingError") { resetting = false; accountView("forgot", OLD_LINK); }
+    else if (error) note.textContent = AUTH_ERRORS[error.code] || "That didn't work. Check your details and connection, then try again.";
+    else if (mode === "forgot") note.textContent = "If that email has an account, the link is on its way. Check your spam folder too.";
+    else if (mode === "new") {
+      resetting = false;
+      accountView("in", `Your new password is saved.${canInstall() ? " If Bookish is on your Home Screen, open it there and sign in with the new password." : ""}`);
+    } else if (!data.session) accountView("in", "Check your email and open the link, then sign in here.");
   } catch { note.textContent = "Can't reach the server. Check your connection and try again."; }
   btn.disabled = false;
 });
@@ -672,7 +697,7 @@ account.addEventListener("click", async (e) => {
   const t = e.target.closest("button");
   if (e.target === account || t?.hasAttribute("data-shut")) account.close();
   else if (t?.hasAttribute("data-how")) { account.close(); openInstall(); }
-  else if (t?.dataset.mode) accountView(t.dataset.mode);
+  else if (t?.dataset.mode) accountView(t.dataset.mode, "", $("[name=email]", account)?.value);
   else if (t?.hasAttribute("data-out")) {
     if (!(await sync()) && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Not backed up. Sign out anyway?"; return; }
     await (await getClient()).auth.signOut({ scope: "local" });
@@ -732,6 +757,12 @@ try {
 addEventListener("hashchange", route);
 route();
 welcome(Object.keys(books).length > 0);
+if (cloudOn && resetting) openAccount();
+else if (cloudOn && /[#&]error_code=otp_expired/.test(location.hash)) {
+  history.replaceState(null, "", location.pathname);
+  accountView("forgot", OLD_LINK);
+  account.showModal();
+}
 if (cloudOn) startCloud().catch(() => {});
 navigator.storage?.persist?.();
 
