@@ -1,5 +1,5 @@
 // App files: network first, cached copy when offline. Fonts and the cover reader: cache first.
-const CACHE = "bookish-v3";
+const CACHE = "bookish-v4";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "data.js", "art.js", "store.js", "sync.js", "cloud.js", "config.js", "covers.js", "manifest.webmanifest", "icons/icon-180.png"];
 const LIBS = ["fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net"];
 

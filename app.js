@@ -56,13 +56,13 @@ const shelves = (items) => {
 
 /* ---------- home ---------- */
 
-function header(tab) {
+function header(tab, extra = "") {
   const read = PROMPTS.filter((p) => squareDone(p.id)).length, lines = wonLines().length;
   return `<header class="top">${cloudOn ? `<button class="me" data-account aria-label="Account and backup">${icon("person")}</button>` : ""}
     <h1>Bookish</h1>
     <p>${read ? `${read} of 25 read${lines ? ` · ${lines} bingo${lines > 1 ? "s" : ""}` : ""}` : "25 prompts, 25 books, no excuses."}</p>
     </header>
-    <nav class="tabs" aria-label="View"><a href="#" ${tab === "shelf" ? 'aria-current="page"' : ""}>Bookshelf</a><a href="#bingo" ${tab === "bingo" ? 'aria-current="page"' : ""}>Bingo card</a></nav>`;
+    <div class="stick"><nav class="tabs" aria-label="View"><a href="#" ${tab === "shelf" ? 'aria-current="page"' : ""}>Bookshelf</a><a href="#bingo" ${tab === "bingo" ? 'aria-current="page"' : ""}>Bingo card</a></nav>${extra}</div>`;
 }
 
 const FILTERS = { all: "All", tbr: "TBR", reading: "Reading", read: "Read" };
@@ -86,7 +86,7 @@ function shelfView() {
     const items = ALL.filter((p) => book(p.id).status === filter).map(shelfItem);
     body = items.length ? shelves(items) : `<div class="shelf none"><p>${EMPTY[filter]}</p>${DECOR.cat}</div>`;
   }
-  return `<main class="wood">${header("shelf")}<div class="chips" role="group" aria-label="Filter books">${chips}</div><div class="case">${body}</div></main>`;
+  return `<main class="wood">${header("shelf", `<div class="chips" role="group" aria-label="Filter books">${chips}</div>`)}<div class="case">${body}</div></main>`;
 }
 
 function bingoView() {
