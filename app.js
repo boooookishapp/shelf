@@ -730,4 +730,18 @@ addEventListener("hashchange", route);
 route();
 if (cloudOn) startCloud().catch(() => {});
 navigator.storage?.persist?.();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* Updates: a phone can keep the app open in the background for days, so ask for a new version each time it comes back.
+   Once one is in place, load it, but only from the shelf, bingo or calendar page with nothing open.
+   For this to work, every release must change the cache name in sw.js. */
+if ("serviceWorker" in navigator) {
+  const sw = navigator.serviceWorker;
+  let fresh = false, had = !!sw.controller;
+  const refresh = () => { if (fresh && !home.hidden && !document.querySelector("dialog[open]")) location.reload(); };
+  sw.addEventListener("controllerchange", () => { fresh = had; had = true; refresh(); });
+  sw.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) reg.update().catch(() => {});
+    refresh();
+  })).catch(() => {});
+  addEventListener("hashchange", () => setTimeout(refresh));
+}
