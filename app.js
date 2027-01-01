@@ -5,6 +5,7 @@ import { loadBooks, saveBook, removeBook, loadAll, putBook, wipe } from "./store
 import { cloudOn, getClient } from "./cloud.js";
 import { syncBooks } from "./sync.js";
 import { loadImage, readPhoto, searchBooks, restyle } from "./covers.js";
+import { startCare } from "./care.js";
 import { canInstall, openInstall, welcome } from "./install.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -641,6 +642,7 @@ function accountView(mode = "in", note = "", email = "") {
   }
   if (user) {
     account.innerHTML = `${top("Your shelf")}${note && `<p>${esc(note)}</p>`}<p>Signed in as ${esc(user.email)}</p><p role="status" data-sync>${esc(syncNote)}</p><button class="btn" data-out>Sign out</button>${howTo()}`;
+    offerDashboard();
     return;
   }
   if (mode === "forgot") {
@@ -652,12 +654,22 @@ function accountView(mode = "in", note = "", email = "") {
   }
   const make = mode === "up";
   account.innerHTML = `${top(make ? "Create an account" : "Sign in")}
-    <p>${make ? "Back up your shelf and open it on any device." : "Open your backed-up shelf on this phone."} Your titles, dates, ratings, reviews and covers are stored online.</p>
+    <p>${make ? "Back up your shelf and open it on any device." : "Open your backed-up shelf on this phone."} Your titles, dates, ratings, reviews and covers are stored online.${make ? " The Bookish team can see your email and book list, to run the app and help you." : ""}</p>
     <form data-mode="${mode}"><label>Email<input type="email" name="email" autocomplete="email" required></label>
       <label>Password<input type="password" name="password" minlength="8" autocomplete="${make ? "new-password" : "current-password"}" required></label>
       <button class="btn red">${make ? "Create account" : "Sign in"}</button></form>
     <p class="say" role="status" data-note>${esc(note)}</p>
     ${make ? "" : `<button class="link" data-mode="forgot">Forgot password?</button>`}<button class="link" data-mode="${make ? "in" : "up"}">${make ? "I already have an account" : "Create an account"}</button>${howTo()}`;
+}
+/** Only the owner gets a link to the dashboard. The database decides; for everyone else nothing appears. */
+async function offerDashboard() {
+  const btn = $("[data-out]", account);
+  try {
+    const db = await getClient(), { data: yes } = await db.rpc("is_admin");
+    if (!yes) return;
+    const { count } = await db.from("messages").select("id", { count: "exact", head: true }).eq("done", false);
+    if (btn.isConnected) btn.insertAdjacentHTML("beforebegin", `<a class="btn red" href="admin.html${count ? "#messages" : ""}">Dashboard${count ? ` (${count} new message${count > 1 ? "s" : ""})` : ""}</a>`);
+  } catch { /* offline: no link this time */ }
 }
 function openAccount() { accountView(); account.showModal(); }
 
@@ -764,7 +776,7 @@ else if (cloudOn && /[#&]error_code=otp_expired/.test(location.hash)) {
   accountView("forgot", OLD_LINK);
   account.showModal();
 }
-if (cloudOn) startCloud().catch(() => {});
+if (cloudOn) { startCloud().catch(() => {}); startCare(() => user); }
 navigator.storage?.persist?.();
 
 /* Updates: a phone can keep the app open in the background for days, so ask for a new version each time it comes back.
