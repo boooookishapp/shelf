@@ -35,6 +35,10 @@ const I = {
   next: '<path d="m9 4 8 8-8 8"/>',
   shelf: '<path d="M3 20.5h18M5 17V5h3.5v12M10.5 17V3.5H14V17M16 16.5 14.8 7l3-.4L19.2 16"/>',
   book: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 19a2 2 0 0 1 2-2h13"/>',
+  share: '<path d="M8 9H5.5v12h13V9H16M12 15V2.5M8.5 6 12 2.5 15.5 6"/>',
+  dots: '<g fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></g>',
+  addbox: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  copy: '<rect x="8" y="8" width="12.5" height="12.5" rx="2"/><path d="M16 8V3.5H3.5V16H8"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-5 3-7.5 7.5-7.5s7.5 2.5 7.5 7.5"/>',
 };
 export const icon = (n) =>

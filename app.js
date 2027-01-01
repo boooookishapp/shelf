@@ -5,6 +5,7 @@ import { loadBooks, saveBook, removeBook, loadAll, putBook, wipe } from "./store
 import { cloudOn, getClient } from "./cloud.js";
 import { syncBooks } from "./sync.js";
 import { loadImage, readPhoto, searchBooks, restyle } from "./covers.js";
+import { canInstall, openInstall, welcome } from "./install.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -626,10 +627,11 @@ function repaintHome() {
   [left.scrollTop, right.scrollTop] = at;
 }
 
+const howTo = () => canInstall() ? `<button class="link" data-how>Put Bookish on your Home Screen</button>` : "";
 function accountView(mode = "in", note = "") {
   const top = (t) => `<div class="bar"><h2 id="account-title" tabindex="-1" autofocus>${t}</h2><button class="link" data-shut>Close</button></div>`;
   if (user) {
-    account.innerHTML = `${top("Your shelf")}<p>Signed in as ${esc(user.email)}</p><p role="status" data-sync>${esc(syncNote)}</p><button class="btn" data-out>Sign out</button>`;
+    account.innerHTML = `${top("Your shelf")}<p>Signed in as ${esc(user.email)}</p><p role="status" data-sync>${esc(syncNote)}</p><button class="btn" data-out>Sign out</button>${howTo()}`;
     return;
   }
   const make = mode === "up";
@@ -639,7 +641,7 @@ function accountView(mode = "in", note = "") {
       <label>Password<input type="password" name="password" minlength="8" autocomplete="${make ? "new-password" : "current-password"}" required></label>
       <button class="btn red">${make ? "Create account" : "Sign in"}</button></form>
     <p class="say" role="status" data-note>${esc(note)}</p>
-    <button class="link" data-mode="${make ? "in" : "up"}">${make ? "I already have an account" : "Create an account"}</button>`;
+    <button class="link" data-mode="${make ? "in" : "up"}">${make ? "I already have an account" : "Create an account"}</button>${howTo()}`;
 }
 function openAccount() { accountView(); account.showModal(); }
 
@@ -669,6 +671,7 @@ account.addEventListener("submit", async (e) => {
 account.addEventListener("click", async (e) => {
   const t = e.target.closest("button");
   if (e.target === account || t?.hasAttribute("data-shut")) account.close();
+  else if (t?.hasAttribute("data-how")) { account.close(); openInstall(); }
   else if (t?.dataset.mode) accountView(t.dataset.mode);
   else if (t?.hasAttribute("data-out")) {
     if (!(await sync()) && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = "Not backed up. Sign out anyway?"; return; }
@@ -728,6 +731,7 @@ try {
 }
 addEventListener("hashchange", route);
 route();
+welcome(Object.keys(books).length > 0);
 if (cloudOn) startCloud().catch(() => {});
 navigator.storage?.persist?.();
 
