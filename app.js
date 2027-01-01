@@ -7,7 +7,7 @@ import { loadImage, readPhoto, searchBooks, restyle } from "./covers.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const home = $("#home"), review = $("#review"), sheet = $("#sheet"), win = $("#win"), account = $("#account");
+const home = $("#home"), review = $("#review"), sheet = $("#sheet"), win = $("#win"), account = $("#account"), donate = $("#donate");
 
 let books = {};
 let filter = "all";
@@ -80,7 +80,9 @@ function shelfView() {
   if (filter === "all") {
     const items = PROMPTS.map(shelfItem);
     // Decorations fill the five gaps left over on ten shelves of three.
-    [[2, "plant"], [9, "cat"], [16, "lamp"], [21, "mug"], [29, "rose"]].forEach(([at, d]) => items.splice(at, 0, `<span class="slot">${DECOR[d]}</span>`));
+    [[2, "plant"], [9, "cat"], [16, "lamp"], [21, "mug"], [29, "rose"]].forEach(([at, d]) => items.splice(at, 0, d === "mug"
+      ? `<button class="slot donate" data-donate><span class="say-coffee">Donate a Coffee!</span>${DECOR.mug}</button>`
+      : `<span class="slot">${DECOR[d]}</span>`));
     body = shelves(items) + `<h2 class="sign">Wild card / spare prompts</h2>` + shelves(SPARES.map(shelfItem));
   } else {
     const items = ALL.filter((p) => book(p.id).status === filter).map(shelfItem);
@@ -114,6 +116,7 @@ function bingoView() {
 
 home.addEventListener("click", (e) => {
   if (e.target.closest("[data-account]")) return openAccount();
+  if (e.target.closest("[data-donate]")) return donate.showModal();
   const f = e.target.closest("[data-filter]");
   if (!f) return;
   filter = f.dataset.filter;
@@ -484,6 +487,8 @@ async function startCloud() {
   addEventListener("online", sync);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 }
+
+donate.addEventListener("click", (e) => { if (e.target === donate || e.target.closest("[data-shut]")) donate.close(); });
 
 /* ---------- routing ---------- */
 
