@@ -167,6 +167,14 @@ home.addEventListener("scroll", () => {
     history.replaceState(null, "", n ? "#calendar" : tab === "bingo" ? "#bingo" : "#");
   }, 90);
 }, { passive: true });
+/* Full screen: opened from the Home Screen, iOS can report the page one status bar shorter than the screen,
+   which left an empty strip at the bottom. Use the real screen height there. */
+const fit = () => {
+  const whole = navigator.standalone && innerWidth === screen.width && Math.abs(screen.height - innerHeight) <= 80;
+  document.documentElement.style.setProperty("--full", whole ? `${screen.height}px` : "100dvh");
+};
+fit();
+addEventListener("resize", fit);
 addEventListener("resize", () => { if (!home.hidden) panTo(page, false); });
 
 /* ---------- book calendar ---------- */
