@@ -76,6 +76,8 @@ const EMPTY = {
   read: "No finished books yet. Your first one will stand here.",
 };
 
+const coffee = `<button class="slot donate" data-donate><span class="say-coffee">Donate a Coffee!</span>${DECOR.mug}</button>`;
+
 function shelfView() {
   const count = (k) => ALL.filter((p) => book(p.id).status === k).length;
   const chips = Object.entries(FILTERS).map(([k, t]) =>
@@ -84,8 +86,7 @@ function shelfView() {
   if (filter === "all") {
     const items = PROMPTS.map(shelfItem);
     // Decorations fill the five gaps left over on ten shelves of three.
-    [[2, "plant"], [9, "cat"], [16, "lamp"], [21, "mug"], [29, "rose"]].forEach(([at, d]) => items.splice(at, 0, d === "mug"
-      ? `<button class="slot donate" data-donate><span class="say-coffee">Donate a Coffee!</span>${DECOR.mug}</button>`
+    [[2, "plant"], [9, "cat"], [16, "lamp"], [21, "mug"], [29, "rose"]].forEach(([at, d]) => items.splice(at, 0, d === "mug" ? coffee
       : `<span class="slot">${DECOR[d]}</span>`));
     body = shelves(items) + `<h2 class="sign">Wild card / spare prompts</h2>` + shelves(SPARES.map(shelfItem))
       + `<h2 class="sign">My other books</h2>` + shelves([...EXTRAS.map(shelfItem), `<button class="slot" data-newbook><span class="book blank">${icon("plus")}Add any book</span></button>`]);
@@ -197,7 +198,7 @@ function calendarView() {
         <button class="turn" data-turn="-1" aria-label="Previous month">${icon("back")}</button><button class="turn" data-turn="1" aria-label="Next month">${icon("next")}</button></div>
       <div class="week" aria-hidden="true">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("")}</div>
       <div class="days">${`<div class="day"></div>`.repeat(blanks)}${cells}${`<div class="day"></div>`.repeat((7 - (blanks + days.length) % 7) % 7)}</div></section>
-    <div class="ledge" aria-hidden="true">${DECOR.plant}${DECOR.cat}${DECOR.rose}</div></main>`;
+    <div class="ledge">${DECOR.plant}${DECOR.cat}${coffee}</div></main>`;
 }
 
 /** Saves a change to a book that isn't open on the review page. */
