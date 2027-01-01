@@ -258,3 +258,9 @@ dialog::backdrop { background: #160b06b8; bottom: -80px; height: auto; }
 .point { position: sticky; bottom: 0; z-index: 1; flex: none; align-self: center; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px 24px 19px 23px; background: #e0a13c; color: var(--ink); font-size: 19px; box-shadow: 0 4px 14px #0008; pointer-events: none; animation: nudge 1s ease-in-out infinite alternate; }
 .point.side { align-self: flex-end; }
 @keyframes nudge { from { transform: translateY(-10px); } }
+/* Shorter screens: a smaller heading leaves room for the arrow below the link. */
+@media (max-height: 740px) {
+  #install { padding-top: calc(12px + var(--safe-t)); }
+  .hello img { width: 52px; height: 52px; border-radius: 13px; } .hello h2 { margin-top: 8px; font-size: 34px; } .hello p { margin-top: 2px; }
+  #install .howto { margin-top: 10px; padding-bottom: 12px; } #install li { padding: 8px 0; } #install > .link { margin-top: 2px; }
+}
